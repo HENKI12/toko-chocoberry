@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Pesanan Saya - Chocoberry</title><link rel="stylesheet" href="style.css"></head>
+<body>
+    <header class="navbar">
+        <a href="index.html" class="logo"><img src="img/logo.jpeg" alt="Logo Chocoberry"><div class="logo-text"><h2>Chocoberry</h2><span>Pesanan Pembeli</span></div></a>
+        <button class="menu-toggle" type="button" aria-label="Buka menu" aria-expanded="false" aria-controls="site-navigation"><span></span><span></span><span></span></button>
+        <nav id="site-navigation"><a href="index.html">Menu</a><a href="keranjang.html">Keranjang</a><a href="akun.html">Akun</a><button type="button" class="buyer-logout-button" onclick="logoutBuyer()">Keluar</button></nav>
+    </header>
+    <main class="page-container buyer-orders-page">
+        <div class="page-heading"><span>AKUN PEMBELI</span><h1>Pesanan Saya</h1><p id="buyer-orders-greeting">Pantau perkembangan pesanan kamu di sini.</p></div>
+        <section id="buyer-orders-list" class="buyer-orders-list" aria-live="polite"></section>
+    </main>
+    <footer><div class="footer-logo"><img src="img/logo.jpeg" alt="Chocoberry"><strong>Chocoberry</strong></div><p>Sweet &amp; Delicious</p><small>© 2026 Chocoberry. All Rights Reserved.</small></footer>
+    <script src="script.js"></script>
+</body>
+</html>

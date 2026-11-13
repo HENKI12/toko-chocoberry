@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Admin - Chocoberry</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="navbar"><a href="index.html" class="logo"><img src="img/logo.jpeg" alt="Logo Chocoberry"><div class="logo-text"><h2>Chocoberry</h2><span>Login Admin</span></div></a></header>
+    <main class="page-container admin-login-page">
+        <div class="page-heading"><span>AREA ADMIN</span><h1>Masuk ke Panel Admin</h1><p>Login terlebih dahulu untuk mengelola pesanan, katalog, dan promo.</p></div>
+        <form id="admin-login-form" class="admin-login-card">
+            <label>Username<input name="username" autocomplete="username" required></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+            <p id="admin-login-error" class="admin-login-error" role="alert" hidden>Username atau password salah.</p>
+            <button type="submit" class="primary-button">Login Admin</button>
+            <a href="index.html">Kembali ke halaman pembeli</a>
+        </form>
+    </main>
+    <footer><div class="footer-logo"><img src="img/logo.jpeg" alt="Chocoberry"><strong>Chocoberry</strong></div><p>Sweet &amp; Delicious</p><small>© 2026 Chocoberry. All Rights Reserved.</small></footer>
+    <script src="script.js"></script>
+</body>
+</html>

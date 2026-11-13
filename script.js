@@ -2,7 +2,7 @@
    DATA PRODUK
 ========================================= */
 
-const products = [
+const defaultProducts = [
 
     {
         id: 1,
@@ -46,6 +46,22 @@ const products = [
 
 
 ];
+
+const defaultPromos = [
+    { id: 1, name: "Bundling Strawberry Coklat (2 Cup)", price: 50000, image: "img/iklan1.jpeg", badge: "FAVORIT BERDUA" },
+    { id: 2, name: "Paket Bucin Strawberry Coklat + Kunafa", price: 35000, image: "img/iklan2.jpeg", badge: "PAKET SPESIAL" }
+];
+let products = JSON.parse(localStorage.getItem("chocoberryProducts") || "null") || defaultProducts;
+let promos = JSON.parse(localStorage.getItem("chocoberryPromos") || "null") || defaultPromos;
+
+function getBuyerAccounts() {
+    return JSON.parse(localStorage.getItem("chocoberryBuyerAccounts") || "[]");
+}
+
+function getCurrentBuyer() {
+    const username = sessionStorage.getItem("chocoberryBuyerUsername");
+    return getBuyerAccounts().find(account => account.username === username) || null;
+}
 
 function showAppAlert(message) {
     let modal = document.getElementById("app-alert-modal");
@@ -197,31 +213,18 @@ function addToCart(id) {
 
 function addPromoToCart(promoId) {
 
-    const promos = {
-        1: {
-            id: 101,
-            name: "Promo Bundling Strawberry Coklat (2 Cup)",
-            price: 50000,
-            image: "img/iklan1.jpeg"
-        },
-        2: {
-            id: 102,
-            name: "Promo Paket Bucin Strawberry Coklat + Kunafa",
-            price: 35000,
-            image: "img/iklan2.jpeg"
-        }
-    };
-
-    const promo = promos[promoId];
+    const promo = promos.find(item => item.id === Number(promoId));
     if (!promo) return;
 
-    const existing = cart.find(item => item.id === promo.id);
+    const cartId = 10000 + promo.id;
+    const existing = cart.find(item => item.id === cartId);
 
     if (existing) {
         existing.quantity++;
     } else {
         cart.push({
             ...promo,
+            id: cartId,
             quantity: 1,
             selected: false
         });
@@ -612,6 +615,8 @@ function renderCheckout() {
             )
         ) || [];
 
+    const buyerAccount = getCurrentBuyer();
+
 
     if (items.length === 0) {
 
@@ -652,8 +657,8 @@ function renderCheckout() {
         <form class="checkout-box" id="checkout-customer-form" onsubmit="return false;">
 
             <h3>Data Pemesan</h3>
-            <label class="receipt-field">Nama<input name="customerName" required minlength="2" autocomplete="name"></label>
-            <label class="receipt-field">Nomor WhatsApp<input name="customerPhone" type="tel" required autocomplete="tel" pattern="(?:\\+?62|0)8[0-9]{7,11}" title="Gunakan nomor Indonesia, misalnya 081234567890"><small>Contoh: 081234567890</small></label>
+            <label class="receipt-field">Nama<input name="customerName" required minlength="2" autocomplete="name" value="${escapeReceiptText(buyerAccount?.name || "")}"></label>
+            <label class="receipt-field">Nomor WhatsApp<input name="customerPhone" type="tel" required autocomplete="tel" pattern="(?:\\+?62|0)8[0-9]{7,11}" title="Gunakan nomor Indonesia, misalnya 081234567890" value="${escapeReceiptText(buyerAccount?.phone || "")}"><small>Contoh: 081234567890</small></label>
 
             <h3>
                 Ringkasan Pesanan
@@ -810,20 +815,18 @@ function pay() {
     const receipt = {
         number: `CB-${Date.now().toString().slice(-8)}`,
         date: new Date().toLocaleString("id-ID"),
+        buyerUsername: sessionStorage.getItem("chocoberryBuyerUsername"),
         customer,
         paymentMethod: paymentLabel,
         items,
         total: getTotal(items)
     };
+    const orders = JSON.parse(localStorage.getItem("chocoberryOrders") || "[]");
+    orders.unshift({ ...receipt, status: "Menunggu diproses" });
+    localStorage.setItem("chocoberryOrders", JSON.stringify(orders));
     localStorage.setItem("chocoberryLastReceipt", JSON.stringify(receipt));
     const orderDetails = document.getElementById("success-order-details");
     if (orderDetails) orderDetails.textContent = `No. ${receipt.number}\nNama: ${customer.name}\nWhatsApp: ${customer.phone}\nTotal: ${rupiah(receipt.total)}\nMetode pembayaran: ${paymentLabel}`;
-    const printButton = document.getElementById("print-receipt-button");
-    if (printButton) printButton.hidden = false;
-    const whatsappButton = document.getElementById("whatsapp-receipt-button");
-    if (whatsappButton) whatsappButton.hidden = false;
-
-
     const ids =
         items.map(
             item => item.id
@@ -860,33 +863,389 @@ function pay() {
 
 }
 
-function printReceipt() {
-    const receipt = JSON.parse(localStorage.getItem("chocoberryLastReceipt") || "null");
-    if (!receipt) {
-        showAppAlert("Informasi struk tidak ditemukan.");
+/* =========================================
+   ROLE PENJUAL: PESANAN MASUK
+========================================= */
+
+function escapeReceiptText(value) {
+    return String(value).replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
+}
+
+function initializeBuyerAccount() {
+    const loginForm = document.getElementById("buyer-login-form");
+    const registerForm = document.getElementById("buyer-register-form");
+    const accountPage = document.getElementById("buyer-account-auth");
+    if (!accountPage) return;
+
+    const activeAccount = getCurrentBuyer();
+    if (activeAccount) {
+        accountPage.hidden = true;
+        const current = document.getElementById("buyer-account-current");
+        current.hidden = false;
+        current.innerHTML = `<span class="settings-kicker">SUDAH LOGIN</span><h2>Halo, ${escapeReceiptText(activeAccount.name)}</h2><p>Akun: ${escapeReceiptText(activeAccount.username)}</p><div><a class="primary-button" href="pesanan-saya.html">Lihat Status Pesanan</a><button type="button" class="secondary-button" onclick="logoutBuyer()">Keluar</button></div>`;
+    }
+
+    document.querySelectorAll("[data-buyer-auth-tab]").forEach(button => button.addEventListener("click", () => {
+        document.querySelectorAll("[data-buyer-auth-tab]").forEach(tab => tab.classList.toggle("active", tab === button));
+        loginForm.hidden = button.dataset.buyerAuthTab !== "login";
+        registerForm.hidden = button.dataset.buyerAuthTab !== "register";
+    }));
+
+    loginForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const username = loginForm.elements.username.value.trim().toLowerCase();
+        const password = loginForm.elements.password.value;
+        const account = getBuyerAccounts().find(item => item.username === username && item.password === password);
+        if (!account) {
+            document.getElementById("buyer-login-error").hidden = false;
+            loginForm.elements.password.value = "";
+            return;
+        }
+        startBuyerSession(account);
+    });
+
+    registerForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const username = registerForm.elements.username.value.trim().toLowerCase();
+        const error = document.getElementById("buyer-register-error");
+        const accounts = getBuyerAccounts();
+        if (accounts.some(item => item.username === username)) {
+            error.textContent = "Username sudah digunakan. Silakan pilih username lain.";
+            error.hidden = false;
+            return;
+        }
+        const account = {
+            username,
+            password: registerForm.elements.password.value,
+            name: registerForm.elements.name.value.trim(),
+            phone: registerForm.elements.phone.value.trim()
+        };
+        accounts.push(account);
+        localStorage.setItem("chocoberryBuyerAccounts", JSON.stringify(accounts));
+        startBuyerSession(account);
+    });
+}
+
+function startBuyerSession(account) {
+    sessionStorage.setItem("chocoberryBuyerUsername", account.username);
+    const redirect = sessionStorage.getItem("chocoberryBuyerRedirect") || "pesanan-saya.html";
+    sessionStorage.removeItem("chocoberryBuyerRedirect");
+    window.location.assign(redirect);
+}
+
+function logoutBuyer() {
+    sessionStorage.removeItem("chocoberryBuyerUsername");
+    sessionStorage.removeItem("chocoberryBuyerRedirect");
+    window.location.assign("akun.html");
+}
+
+function renderBuyerOrders() {
+    const container = document.getElementById("buyer-orders-list");
+    if (!container) return;
+    const account = getCurrentBuyer();
+    if (!account) return;
+    const greeting = document.getElementById("buyer-orders-greeting");
+    if (greeting) greeting.textContent = `Halo ${account.name}, berikut status pesanan dari akun kamu.`;
+    const orders = JSON.parse(localStorage.getItem("chocoberryOrders") || "[]")
+        .filter(order => order.buyerUsername === account.username);
+    if (!orders.length) {
+        container.innerHTML = `<div class="empty-box"><h3>Belum ada pesanan</h3><p>Pesanan yang dibuat dengan akun ini akan tampil di sini.</p><a href="index.html" class="primary-button">Mulai Belanja</a></div>`;
         return;
     }
+    container.innerHTML = orders.map(order => `
+        <article class="buyer-order-card">
+            <div class="buyer-order-heading"><div><span class="seller-order-label">${escapeReceiptText(order.number)}</span><p>${escapeReceiptText(order.date)}</p></div><span class="buyer-order-status ${order.status === "Selesai" ? "is-complete" : order.status === "Dibatalkan" ? "is-cancelled" : ""}">${escapeReceiptText(order.status || "Menunggu diproses")}</span></div>
+            <div class="buyer-order-items">${order.items.map(item => `<div><span>${escapeReceiptText(item.name)} × ${Number(item.quantity)}</span><strong>${rupiah(Number(item.price) * Number(item.quantity))}</strong></div>`).join("")}</div>
+            <div class="seller-order-total"><span>${escapeReceiptText(order.paymentMethod)}</span><strong>Total ${rupiah(order.total)}</strong></div>
+        </article>`).join("");
+}
+
+function saveCatalogData() {
+    localStorage.setItem("chocoberryProducts", JSON.stringify(products));
+    localStorage.setItem("chocoberryPromos", JSON.stringify(promos));
+}
+
+function renderStorefrontCatalog() {
+    const productGrid = document.getElementById("product-grid");
+    if (productGrid) productGrid.innerHTML = products.map(product => `
+        <article class="product-card"><div class="product-image"><img src="${escapeReceiptText(product.image)}" alt="${escapeReceiptText(product.name)}"></div>
+        <div class="product-info"><h3>${escapeReceiptText(product.name)}</h3><p>${escapeReceiptText(product.description)}</p>
+        <div class="product-footer"><strong>${rupiah(product.price)}</strong><button class="add-button" onclick="addToCart(${Number(product.id)})">+ Keranjang</button></div></div></article>
+    `).join("") || `<p class="admin-hint">Belum ada produk tersedia.</p>`;
+
+    const promoGrid = document.getElementById("promo-grid");
+    if (promoGrid) promoGrid.innerHTML = promos.map(promo => `
+        <a class="promo-card" href="#" onclick="addPromoToCart(${Number(promo.id)}); return false;" aria-label="Beli promo ${escapeReceiptText(promo.name)}">
+            <div class="promo-image-wrap"><span class="promo-badge">${escapeReceiptText(promo.badge || "PROMO")}</span><img src="${escapeReceiptText(promo.image)}" alt="${escapeReceiptText(promo.name)}"></div>
+            <div class="promo-card-info"><span class="promo-card-kicker">${escapeReceiptText(promo.name)} · ${rupiah(promo.price)}</span><span class="promo-cta">Beli Promo <span aria-hidden="true">→</span></span></div>
+        </a>
+    `).join("");
+}
+
+function renderAdminCatalog() {
+    const productList = document.getElementById("admin-products");
+    if (productList) productList.innerHTML = products.map(product => `
+        <form class="admin-edit-card" data-edit-product="${Number(product.id)}">
+            <h3>${escapeReceiptText(product.name)}</h3>
+            <label>Nama<input name="name" required value="${escapeReceiptText(product.name)}"></label>
+            <label>Harga (Rp)<input name="price" type="number" min="1" required value="${Number(product.price)}"></label>
+            <label>Ganti foto<input name="image" type="file" accept="image/*"><small>Foto saat ini:</small><img class="admin-image-preview" src="${escapeReceiptText(product.image)}" alt="${escapeReceiptText(product.name)}"></label>
+            <label>Deskripsi<input name="description" required value="${escapeReceiptText(product.description)}"></label>
+            <div class="admin-form-actions"><button type="submit" class="primary-button">Simpan</button><button type="button" class="admin-delete-button" data-delete-product="${Number(product.id)}">Hapus</button></div>
+        </form>`).join("") || `<p class="admin-hint">Belum ada produk.</p>`;
+
+    const promoList = document.getElementById("admin-promos");
+    if (promoList) promoList.innerHTML = promos.map(promo => `
+        <form class="admin-edit-card" data-edit-promo="${Number(promo.id)}">
+            <h3>${escapeReceiptText(promo.name)}</h3>
+            <label>Nama promo<input name="name" required value="${escapeReceiptText(promo.name)}"></label>
+            <label>Harga promo (Rp)<input name="price" type="number" min="1" required value="${Number(promo.price)}"></label>
+            <label>Ganti foto<input name="image" type="file" accept="image/*"><small>Foto saat ini:</small><img class="admin-image-preview" src="${escapeReceiptText(promo.image)}" alt="${escapeReceiptText(promo.name)}"></label>
+            <label>Label promo<input name="badge" required value="${escapeReceiptText(promo.badge || "PROMO")}"></label>
+            <div class="admin-form-actions"><button type="submit" class="primary-button">Simpan</button><button type="button" class="admin-delete-button" data-delete-promo="${Number(promo.id)}">Hapus</button></div>
+        </form>`).join("") || `<p class="admin-hint">Belum ada promo.</p>`;
+}
+
+function imageFileToDataURL(file) {
+    return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith("image/")) return reject(new Error("Pilih file foto dengan format gambar."));
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("File foto tidak dapat dibaca."));
+        reader.onload = () => {
+            const image = new Image();
+            image.onerror = () => reject(new Error("File foto tidak valid."));
+            image.onload = () => {
+                const maxDimension = 1400;
+                const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(image.width * scale));
+                canvas.height = Math.max(1, Math.round(image.height * scale));
+                const context = canvas.getContext("2d");
+                context.fillStyle = "#ffffff";
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL("image/jpeg", 0.82));
+            };
+            image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function renderSalesStatistics() {
+    const container = document.getElementById("sales-statistics");
+    if (!container) return;
+    const orders = JSON.parse(localStorage.getItem("chocoberryOrders") || "[]");
+    const activeOrders = orders.filter(order => order.status !== "Dibatalkan");
+    const revenue = activeOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+    const completed = activeOrders.filter(order => order.status === "Selesai").length;
+    const productSales = {};
+    activeOrders.forEach(order => (order.items || []).forEach(item => {
+        const key = item.name || "Produk";
+        productSales[key] = (productSales[key] || 0) + Number(item.quantity || 0);
+    }));
+    const topProducts = Object.entries(productSales).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    container.innerHTML = `
+        <div class="sales-stat-cards">
+            <article><span>Total omzet</span><strong>${rupiah(revenue)}</strong></article>
+            <article><span>Pesanan aktif</span><strong>${activeOrders.length}</strong></article>
+            <article><span>Pesanan selesai</span><strong>${completed}</strong></article>
+        </div>
+        <section class="top-products"><h3>Produk terlaris</h3>${topProducts.length ? `<ol>${topProducts.map(([name, quantity]) => `<li><span>${escapeReceiptText(name)}</span><strong>${quantity} terjual</strong></li>`).join("")}</ol>` : `<p>Belum ada data penjualan.</p>`}</section>`;
+}
+
+function downloadSalesSummary() {
+    const orders = JSON.parse(localStorage.getItem("chocoberryOrders") || "[]");
+    const activeOrders = orders.filter(order => order.status !== "Dibatalkan");
+    const revenue = activeOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+    const completed = activeOrders.filter(order => order.status === "Selesai").length;
+    const productSales = {};
+    activeOrders.forEach(order => (order.items || []).forEach(item => {
+        const name = item.name || "Produk";
+        productSales[name] = (productSales[name] || 0) + Number(item.quantity || 0);
+    }));
+    const csvCell = value => {
+        let text = String(value ?? "");
+        if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+        return `"${text.replace(/"/g, '""')}"`;
+    };
+    const rows = [
+        ["RINGKASAN PENJUALAN CHOCOBERRY"],
+        ["Dibuat pada", new Date().toLocaleString("id-ID")],
+        ["Omzet (pesanan tidak dibatalkan)", revenue],
+        ["Jumlah pesanan aktif", activeOrders.length],
+        ["Pesanan selesai", completed],
+        ["Pesanan dibatalkan", orders.filter(order => order.status === "Dibatalkan").length],
+        [],
+        ["PRODUK TERLARIS"],
+        ["Nama produk", "Jumlah terjual"],
+        ...Object.entries(productSales).sort((a, b) => b[1] - a[1]).map(([name, quantity]) => [name, quantity]),
+        [],
+        ["RINCIAN PESANAN"],
+        ["No. Pesanan", "Tanggal", "Nama Pembeli", "WhatsApp", "Produk", "Total", "Metode Pembayaran", "Status"],
+        ...orders.map(order => [
+            order.number,
+            order.date,
+            order.customer?.name,
+            order.customer?.phone,
+            (order.items || []).map(item => `${item.name} x${item.quantity}`).join(" | "),
+            order.total,
+            order.paymentMethod,
+            order.status || "Menunggu diproses"
+        ])
+    ];
+    const csv = "\uFEFF" + rows.map(row => row.map(csvCell).join(";")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `ringkasan-penjualan-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
+
+function initializeAdminMenu() {
+    if (!document.getElementById("admin-catalog-section")) return;
+    document.querySelectorAll("[data-admin-tab]").forEach(button => button.addEventListener("click", () => {
+        document.querySelectorAll("[data-admin-tab]").forEach(tab => tab.classList.toggle("active", tab === button));
+        document.querySelectorAll(".admin-panel").forEach(panel => panel.classList.toggle("active", panel.id === `admin-${button.dataset.adminTab}-section`));
+        if (button.dataset.adminTab === "statistics") renderSalesStatistics();
+    }));
+
+    document.getElementById("add-product-form").addEventListener("submit", async event => {
+        event.preventDefault(); const form = event.currentTarget;
+        try {
+            const image = await imageFileToDataURL(form.elements.image.files[0]);
+            products.push({ id: Math.max(0, ...products.map(item => Number(item.id))) + 1, name: form.elements.name.value.trim(), price: Number(form.elements.price.value), image, description: form.elements.description.value.trim() });
+            saveCatalogData(); renderAdminCatalog(); form.reset();
+        } catch (error) { showAppAlert(error.message || "Foto gagal disimpan."); }
+    });
+    document.getElementById("add-promo-form").addEventListener("submit", async event => {
+        event.preventDefault(); const form = event.currentTarget;
+        try {
+            const image = await imageFileToDataURL(form.elements.image.files[0]);
+            promos.push({ id: Math.max(0, ...promos.map(item => Number(item.id))) + 1, name: form.elements.name.value.trim(), price: Number(form.elements.price.value), image, badge: form.elements.badge.value.trim() });
+            saveCatalogData(); renderAdminCatalog(); form.reset();
+        } catch (error) { showAppAlert(error.message || "Foto gagal disimpan."); }
+    });
+    document.addEventListener("submit", async event => {
+        const productForm = event.target.closest("[data-edit-product]");
+        const promoForm = event.target.closest("[data-edit-promo]");
+        if (!productForm && !promoForm) return;
+        event.preventDefault(); const form = event.target;
+        const list = productForm ? products : promos;
+        const item = list.find(entry => entry.id === Number(form.dataset.editProduct || form.dataset.editPromo));
+        if (!item) return;
+        item.name = form.elements.name.value.trim(); item.price = Number(form.elements.price.value);
+        if (productForm) item.description = form.elements.description.value.trim(); else item.badge = form.elements.badge.value.trim();
+        try {
+            const imageFile = form.elements.image.files[0];
+            if (imageFile) item.image = await imageFileToDataURL(imageFile);
+            saveCatalogData(); renderAdminCatalog();
+        } catch (error) { showAppAlert(error.message || "Foto gagal disimpan."); }
+    });
+    document.addEventListener("click", event => {
+        const deleteProduct = event.target.closest("[data-delete-product]");
+        const deletePromo = event.target.closest("[data-delete-promo]");
+        if (deleteProduct) products = products.filter(item => item.id !== Number(deleteProduct.dataset.deleteProduct));
+        if (deletePromo) promos = promos.filter(item => item.id !== Number(deletePromo.dataset.deletePromo));
+        if (deleteProduct || deletePromo) { saveCatalogData(); renderAdminCatalog(); }
+    });
+    renderAdminCatalog();
+    renderSalesStatistics();
+}
+
+function initializeAdminLogin() {
+    const form = document.getElementById("admin-login-form");
+    if (!form) return;
+    if (sessionStorage.getItem("chocoberryAdminAuthenticated") === "true") {
+        window.location.replace("admin.html");
+        return;
+    }
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        const username = form.elements.username.value.trim();
+        const password = form.elements.password.value;
+        // Kredensial demo untuk prototipe statis; ganti dengan autentikasi backend saat produksi.
+        if (username === "admin" && password === "admin123") {
+            sessionStorage.setItem("chocoberryAdminAuthenticated", "true");
+            window.location.assign("admin.html");
+            return;
+        }
+        document.getElementById("admin-login-error").hidden = false;
+        form.elements.password.value = "";
+        form.elements.password.focus();
+    });
+}
+
+function logoutAdmin() {
+    sessionStorage.removeItem("chocoberryAdminAuthenticated");
+    window.location.assign("akses.html");
+}
+
+function renderSellerOrders() {
+    const container = document.getElementById("seller-orders");
+    if (!container) return;
+
+    const orders = JSON.parse(localStorage.getItem("chocoberryOrders") || "[]");
+    if (!orders.length) {
+        container.innerHTML = `<div class="empty-box"><h3>Belum ada pesanan masuk</h3><p>Pesanan pembeli akan tampil di sini setelah checkout.</p></div>`;
+        return;
+    }
+
+    container.innerHTML = orders.map((order, index) => `
+        <article class="seller-order-card">
+            <div class="seller-order-heading">
+                <div><span class="seller-order-label">${escapeReceiptText(order.number)}</span><h2>${escapeReceiptText(order.customer.name)}</h2><p>${escapeReceiptText(order.date)} · ${escapeReceiptText(order.customer.phone)}</p></div>
+                <label class="seller-status">Status
+                    <select onchange="updateOrderStatus(${index}, this.value)">
+                        ${["Menunggu diproses", "Diproses", "Siap diambil/dikirim", "Selesai", "Dibatalkan"].map(status => `<option${order.status === status ? " selected" : ""}>${status}</option>`).join("")}
+                    </select>
+                </label>
+            </div>
+            <div class="seller-order-items">${order.items.map(item => `<div><span>${escapeReceiptText(item.name)} × ${item.quantity}</span><strong>${rupiah(item.price * item.quantity)}</strong></div>`).join("")}</div>
+            <div class="seller-order-total"><span>${escapeReceiptText(order.paymentMethod)}</span><strong>Total ${rupiah(order.total)}</strong></div>
+            <div class="admin-order-actions"><button type="button" class="primary-button" onclick="printReceipt(${index})">Cetak Struk</button><button type="button" class="secondary-button" onclick="shareReceiptWhatsApp(${index})">Kirim Struk via WhatsApp</button></div>
+        </article>
+    `).join("");
+}
+
+function updateOrderStatus(index, status) {
+    const orders = JSON.parse(localStorage.getItem("chocoberryOrders") || "[]");
+    if (!orders[index]) return;
+    orders[index].status = status;
+    localStorage.setItem("chocoberryOrders", JSON.stringify(orders));
+}
+
+function getOrderForReceipt(orderIndex) {
+    const orders = JSON.parse(localStorage.getItem("chocoberryOrders") || "[]");
+    const receipt = orders[Number(orderIndex)];
+    if (!receipt) {
+        showAppAlert("Informasi struk tidak ditemukan.");
+        return null;
+    }
+    return receipt;
+}
+
+function printReceipt(orderIndex) {
+    const receipt = getOrderForReceipt(orderIndex);
+    if (!receipt) return;
     const printWindow = window.open("", "chocoberry-receipt", "width=440,height=700");
     if (!printWindow) {
         showAppAlert("Popup cetak diblokir browser. Izinkan popup lalu coba lagi.");
         return;
     }
-    const escapeReceiptText = value => String(value).replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
     const rows = receipt.items.map(item => `<div class="item"><strong>${escapeReceiptText(item.name)}</strong><span>${item.quantity} × ${rupiah(item.price)} = ${rupiah(item.price * item.quantity)}</span></div>`).join("");
-    printWindow.onafterprint = function () {
-        if (window.opener && !window.opener.closed) window.opener.location.href = "index.html";
-        printWindow.close();
-    };
+    printWindow.onafterprint = () => printWindow.close();
     printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Struk ${escapeReceiptText(receipt.number)}</title><style>@page{size:80mm auto;margin:5mm}*{box-sizing:border-box}body{width:70mm;margin:0 auto;color:#332521;font:12px/1.5 Arial,sans-serif}.center{text-align:center}.brand{font-size:20px;font-weight:bold}.muted{color:#725f58}.rule{border:0;border-top:1px dashed #8e7b74;margin:12px 0}.item{display:flex;flex-direction:column;margin:9px 0}.item span{color:#725f58}.total{display:flex;justify-content:space-between;font-size:14px;font-weight:bold}.footer{margin-top:18px;text-align:center}</style></head><body><header class="center"><div class="brand">Chocoberry</div><div class="muted">Sweet & Delicious</div></header><hr class="rule"><div>No. Struk: ${escapeReceiptText(receipt.number)}</div><div>Tanggal: ${escapeReceiptText(receipt.date)}</div><div>Nama: ${escapeReceiptText(receipt.customer.name)}</div><div>WhatsApp: ${escapeReceiptText(receipt.customer.phone)}</div><hr class="rule">${rows}<hr class="rule"><div class="total"><span>Total</span><span>${rupiah(receipt.total)}</span></div><div>Metode: ${escapeReceiptText(receipt.paymentMethod)}</div><p class="footer">Terima kasih telah berbelanja!</p><script>window.onload=function(){setTimeout(function(){window.print()},250)};<\/script></body></html>`);
     printWindow.document.close();
 }
 
-function shareReceiptWhatsApp() {
-    const receipt = JSON.parse(localStorage.getItem("chocoberryLastReceipt") || "null");
-    if (!receipt) {
-        showAppAlert("Informasi struk tidak ditemukan.");
-        return;
-    }
+function shareReceiptWhatsApp(orderIndex) {
+    const receipt = getOrderForReceipt(orderIndex);
+    if (!receipt) return;
     let recipientPhone = String(receipt.customer.phone || "").replace(/\D/g, "");
     if (recipientPhone.startsWith("0")) recipientPhone = `62${recipientPhone.slice(1)}`;
     if (!/^62[0-9]{8,13}$/.test(recipientPhone)) {
@@ -948,11 +1307,38 @@ document.addEventListener(
     "DOMContentLoaded",
     function () {
 
+        const isAdminPage = Boolean(document.getElementById("seller-orders"));
+        const isAdminAuthenticated = sessionStorage.getItem("chocoberryAdminAuthenticated") === "true";
+        if (isAdminPage && !isAdminAuthenticated) {
+            window.location.replace("akses.html");
+            return;
+        }
+        const needsBuyerLogin = Boolean(document.getElementById("checkout-container") || document.getElementById("buyer-orders-list"));
+        if (needsBuyerLogin && !getCurrentBuyer()) {
+            if (document.getElementById("checkout-container")) sessionStorage.setItem("chocoberryBuyerRedirect", "checkout.html");
+            window.location.replace("akun.html");
+            return;
+        }
+        initializeAdminLogin();
+        initializeBuyerAccount();
+
         updateCartCount();
 
+        renderStorefrontCatalog();
         renderCart();
 
         renderCheckout();
+        renderSellerOrders();
+        renderBuyerOrders();
+        initializeAdminMenu();
+
+        window.addEventListener("storage", event => {
+            if (event.key === "chocoberryOrders") {
+                renderBuyerOrders();
+                renderSalesStatistics();
+                renderSellerOrders();
+            }
+        });
 
     }
 );

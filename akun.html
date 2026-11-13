@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Akun Pembeli - Chocoberry</title><link rel="stylesheet" href="style.css"></head>
+<body>
+    <header class="navbar">
+        <a href="index.html" class="logo"><img src="img/logo.jpeg" alt="Logo Chocoberry"><div class="logo-text"><h2>Chocoberry</h2><span>Akun Pembeli</span></div></a>
+        <button class="menu-toggle" type="button" aria-label="Buka menu" aria-expanded="false" aria-controls="site-navigation"><span></span><span></span><span></span></button>
+        <nav id="site-navigation"><a href="index.html">Menu</a><a href="keranjang.html">Keranjang</a><a href="pesanan-saya.html">Pesanan Saya</a></nav>
+    </header>
+    <main class="page-container buyer-account-page">
+        <div class="page-heading"><span>AKUN PEMBELI</span><h1>Masuk atau buat akun</h1><p>Gunakan akun pembeli untuk menyelesaikan checkout dan memantau status pesanan.</p></div>
+        <div id="buyer-account-current" class="buyer-account-current" hidden></div>
+        <section id="buyer-account-auth" class="buyer-auth-card">
+            <div class="buyer-auth-tabs"><button type="button" class="active" data-buyer-auth-tab="login">Login</button><button type="button" data-buyer-auth-tab="register">Daftar Akun</button></div>
+            <form id="buyer-login-form" class="buyer-auth-form">
+                <label>Username<input name="username" autocomplete="username" required></label>
+                <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+                <p id="buyer-login-error" class="form-error" role="alert" hidden>Username atau password salah.</p>
+                <button type="submit" class="primary-button">Login</button>
+            </form>
+            <form id="buyer-register-form" class="buyer-auth-form" hidden>
+                <label>Nama lengkap<input name="name" autocomplete="name" minlength="2" required></label>
+                <label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" pattern="(?:\+?62|0)8[0-9]{7,11}" title="Gunakan nomor Indonesia, misalnya 081234567890" required></label>
+                <label>Username<input name="username" autocomplete="username" minlength="3" required></label>
+                <label>Password<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+                <p id="buyer-register-error" class="form-error" role="alert" hidden></p>
+                <button type="submit" class="primary-button">Buat Akun</button>
+            </form>
+        </section>
+    </main>
+    <footer><div class="footer-logo"><img src="img/logo.jpeg" alt="Chocoberry"><strong>Chocoberry</strong></div><p>Sweet &amp; Delicious</p><small>© 2026 Chocoberry. All Rights Reserved.</small></footer>
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Pesanan Masuk Chocoberry</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="navbar">
+        <a href="index.html" class="logo">
+            <img src="img/logo.jpeg" alt="Logo Chocoberry">
+            <div class="logo-text"><h2>Chocoberry</h2><span>Panel Admin</span></div>
+        </a>
+        <button type="button" class="admin-logout-button" onclick="logoutAdmin()">Keluar</button>
+    </header>
+
+    <main class="page-container seller-page">
+        <div class="page-heading">
+            <span>AREA ADMIN</span>
+            <h1>Panel Admin</h1>
+            <p>Kelola pesanan, katalog produk, dan promo toko.</p>
+        </div>
+        <nav class="admin-tabs" aria-label="Menu admin">
+            <button type="button" class="active" data-admin-tab="orders">Pesanan Masuk</button>
+            <button type="button" data-admin-tab="catalog">Katalog</button>
+            <button type="button" data-admin-tab="promos">Promo</button>
+            <button type="button" data-admin-tab="statistics">Statistik Penjualan</button>
+        </nav>
+        <section id="admin-orders-section" class="admin-panel active">
+            <h2>Pesanan Masuk</h2><p class="admin-hint">Perbarui status pesanan sesuai proses penjualan.</p>
+            <div id="seller-orders" class="seller-orders" aria-live="polite"></div>
+        </section>
+        <section id="admin-catalog-section" class="admin-panel">
+            <h2>Kelola Katalog</h2><p class="admin-hint">Perubahan produk akan tampil di halaman pembeli.</p>
+            <form id="add-product-form" class="admin-create-form">
+                <label>Nama produk<input name="name" required placeholder="Nama produk"></label>
+                <label>Harga (Rp)<input name="price" type="number" min="1" required placeholder="35000"></label>
+                <label>Foto produk<input name="image" type="file" accept="image/*" required></label>
+                <label>Deskripsi<input name="description" required placeholder="Deskripsi produk"></label>
+                <button class="primary-button" type="submit">Tambah Produk</button>
+            </form>
+            <div id="admin-products" class="admin-edit-list"></div>
+        </section>
+        <section id="admin-promos-section" class="admin-panel">
+            <h2>Kelola Promo</h2><p class="admin-hint">Atur promo dan gambar yang muncul di halaman pembeli.</p>
+            <form id="add-promo-form" class="admin-create-form">
+                <label>Nama promo<input name="name" required placeholder="Nama promo"></label>
+                <label>Harga promo (Rp)<input name="price" type="number" min="1" required placeholder="50000"></label>
+                <label>Foto promo<input name="image" type="file" accept="image/*" required></label>
+                <label>Label promo<input name="badge" required placeholder="PROMO SPESIAL"></label>
+                <button class="primary-button" type="submit">Tambah Promo</button>
+            </form>
+            <div id="admin-promos" class="admin-edit-list"></div>
+        </section>
+        <section id="admin-statistics-section" class="admin-panel">
+            <div class="statistics-heading"><div><h2>Statistik Penjualan</h2><p class="admin-hint">Ringkasan dihitung dari pesanan yang tidak dibatalkan.</p></div><button type="button" class="primary-button" onclick="downloadSalesSummary()">Unduh Ringkasan</button></div>
+            <div id="sales-statistics" class="sales-statistics" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-logo"><img src="img/logo.jpeg" alt="Chocoberry"><strong>Chocoberry</strong></div>
+        <p>Sweet &amp; Delicious</p>
+        <small>© 2026 Chocoberry. All Rights Reserved.</small>
+    </footer>
+    <script src="script.js"></script>
+</body>
+</html>

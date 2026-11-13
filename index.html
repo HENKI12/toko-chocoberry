@@ -46,6 +46,8 @@
             Lokasi
         </a>
 
+        <a href="akun.html" class="nav-link">Akun / Pesanan</a>
+
         <a href="keranjang.html" class="cart-link">
 
             <span class="cart-icon">🛒</span>
@@ -115,7 +117,7 @@
             <p>Nikmati promo favorit dan pilih paket yang paling kamu suka.</p>
         </div>
 
-        <div class="promo-grid">
+        <div class="promo-grid" id="promo-grid">
             <a class="promo-card" href="#" onclick="addPromoToCart(1); return false;" aria-label="Beli promo Bundling Strawberry Coklat, 2 cup Rp50.000">
                 <div class="promo-image-wrap">
                     <span class="promo-badge">FAVORIT BERDUA</span>
@@ -156,7 +158,7 @@
         </div>
 
 
-        <div class="product-grid">
+        <div class="product-grid" id="product-grid">
 
 
             <!-- ================= CHOCOBERRY ================= -->
@@ -426,6 +428,11 @@
     </div>
 
 </section>
+
+<a class="admin-shortcut" href="akses.html" aria-label="Masuk ke admin" title="Masuk ke admin">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+    <span>Admin</span>
+</a>
 
 <div id="cart-success-modal" class="cart-success-modal">
 
