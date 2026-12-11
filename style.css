@@ -2287,7 +2287,22 @@ nav a.nav-link.active::after {
     margin: 0 0 20px;
     color: #806d67;
     line-height: 1.5;
+    white-space: pre-line;
 }
+
+.app-confirm-actions { display: flex; justify-content: center; gap: 10px; }
+.app-confirm-actions button {
+    min-width: 112px;
+    border: 0;
+    border-radius: 10px;
+    padding: 11px 18px;
+    cursor: pointer;
+    font: inherit;
+}
+.app-confirm-cancel { background: #f0e3dd; color: #49302a; }
+.app-confirm-cancel:hover { background: #e8d5cc; }
+.app-confirm-accept { background: #8b4513; color: #fff; }
+.app-confirm-accept:hover { background: #71370f; }
 
 .app-alert-button {
     border: 0;
@@ -2457,7 +2472,8 @@ nav a.nav-link.active::after {
     font-weight: 600;
 }
 
-.receipt-field input {
+.receipt-field input,
+.receipt-field textarea {
     display: block;
     width: 100%;
     margin-top: 5px;
@@ -2466,6 +2482,14 @@ nav a.nav-link.active::after {
     border-radius: 8px;
     font: inherit;
 }
+
+.receipt-field textarea { resize: vertical; }
+.location-pin-button { margin: 0 0 6px; }
+.location-pin-button:disabled { opacity: .7; cursor: wait; }
+.location-pin-help { display: block; margin: 0 0 14px; color: #806d67; font-size: 12px; }
+.location-pin-help a { color: inherit; text-decoration: underline; }
+.seller-order-address { max-width: 520px; white-space: pre-line; overflow-wrap: anywhere; }
+.seller-order-map-link { display: inline-block; margin-top: 4px; color: #7a3e2d; font-size: 13px; }
 
 .print-receipt-button {
     margin-top: 10px;

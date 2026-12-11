@@ -84,6 +84,43 @@ function showAppAlert(message) {
     modal.querySelector(".app-alert-button").focus();
 }
 
+function showAppConfirm(message) {
+    return new Promise(resolve => {
+        let modal = document.getElementById("app-confirm-modal");
+        if (!modal) {
+            modal = document.createElement("div");
+            modal.id = "app-confirm-modal";
+            modal.className = "app-alert-modal";
+            modal.setAttribute("role", "alertdialog");
+            modal.setAttribute("aria-modal", "true");
+            modal.setAttribute("aria-labelledby", "app-confirm-title");
+            modal.innerHTML = `<div class="app-alert-box"><div class="app-alert-icon" aria-hidden="true">?</div><h2 id="app-confirm-title">Konfirmasi Pesanan</h2><p class="app-alert-message"></p><div class="app-confirm-actions"><button type="button" class="app-confirm-cancel">Batal</button><button type="button" class="app-confirm-accept">Lanjutkan</button></div></div>`;
+            document.body.appendChild(modal);
+        }
+
+        const finish = confirmed => {
+            modal.classList.remove("active");
+            modal.querySelector(".app-confirm-cancel").removeEventListener("click", cancel);
+            modal.querySelector(".app-confirm-accept").removeEventListener("click", accept);
+            modal.removeEventListener("click", outsideClick);
+            document.removeEventListener("keydown", keydown);
+            resolve(confirmed);
+        };
+        const cancel = () => finish(false);
+        const accept = () => finish(true);
+        const outsideClick = event => { if (event.target === modal) cancel(); };
+        const keydown = event => { if (event.key === "Escape") cancel(); };
+
+        modal.querySelector(".app-alert-message").textContent = message;
+        modal.querySelector(".app-confirm-cancel").addEventListener("click", cancel);
+        modal.querySelector(".app-confirm-accept").addEventListener("click", accept);
+        modal.addEventListener("click", outsideClick);
+        document.addEventListener("keydown", keydown);
+        modal.classList.add("active");
+        modal.querySelector(".app-confirm-accept").focus();
+    });
+}
+
 
 /* =========================================
    LOAD CART
@@ -659,6 +696,10 @@ function renderCheckout() {
             <h3>Data Pemesan</h3>
             <label class="receipt-field">Nama<input name="customerName" required minlength="2" autocomplete="name" value="${escapeReceiptText(buyerAccount?.name || "")}"></label>
             <label class="receipt-field">Nomor WhatsApp<input name="customerPhone" type="tel" required autocomplete="tel" pattern="(?:\\+?62|0)8[0-9]{7,11}" title="Gunakan nomor Indonesia, misalnya 081234567890" value="${escapeReceiptText(buyerAccount?.phone || "")}"><small>Contoh: 081234567890</small></label>
+            <label class="receipt-field">Alamat pengantaran<textarea name="customerAddress" required rows="3" autocomplete="street-address" placeholder="Masukkan alamat lengkap atau gunakan lokasi pin"></textarea></label>
+            <input type="hidden" name="customerLocationUrl">
+            <button type="button" class="secondary-button location-pin-button" onclick="useBuyerLocation()">📍 Gunakan lokasi saya</button>
+            <small class="location-pin-help">Alamat otomatis mengikuti data peta yang tersedia; periksa kembali nomor rumah dan detailnya. Geocoding: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.</small>
 
             <h3>
                 Ringkasan Pesanan
@@ -775,7 +816,7 @@ function renderCheckout() {
    PAYMENT
 ========================================= */
 
-function pay() {
+async function pay() {
 
     const items =
         JSON.parse(
@@ -798,6 +839,8 @@ function pay() {
     if (!customerForm) return;
     const nameInput = customerForm.elements.customerName;
     const phoneInput = customerForm.elements.customerPhone;
+    const addressInput = customerForm.elements.customerAddress;
+    const locationUrlInput = customerForm.elements.customerLocationUrl;
     if (!nameInput.value.trim() || nameInput.validity.tooShort) {
         showAppAlert(!nameInput.value.trim() ? "Silakan isi nama terlebih dahulu." : "Nama harus terdiri dari minimal 2 karakter.");
         nameInput.focus();
@@ -808,9 +851,16 @@ function pay() {
         phoneInput.focus();
         return;
     }
+    if (!addressInput.value.trim()) {
+        showAppAlert("Silakan isi alamat pengantaran atau gunakan lokasi pin.");
+        addressInput.focus();
+        return;
+    }
     const customer = {
         name: customerForm.elements.customerName.value.trim(),
-        phone: customerForm.elements.customerPhone.value.trim()
+        phone: customerForm.elements.customerPhone.value.trim(),
+        address: addressInput.value.trim(),
+        locationUrl: locationUrlInput.value
     };
     const receipt = {
         number: `CB-${Date.now().toString().slice(-8)}`,
@@ -821,12 +871,17 @@ function pay() {
         items,
         total: getTotal(items)
     };
+    const confirmed = await showAppConfirm(
+        `Periksa kembali pesanan sebelum diselesaikan.\n\nNama: ${customer.name}\nAlamat: ${customer.address}\nTotal: ${rupiah(receipt.total)}\nMetode pembayaran: ${paymentLabel}`
+    );
+    if (!confirmed) return;
+
     const orders = JSON.parse(localStorage.getItem("chocoberryOrders") || "[]");
     orders.unshift({ ...receipt, status: "Menunggu diproses" });
     localStorage.setItem("chocoberryOrders", JSON.stringify(orders));
     localStorage.setItem("chocoberryLastReceipt", JSON.stringify(receipt));
     const orderDetails = document.getElementById("success-order-details");
-    if (orderDetails) orderDetails.textContent = `No. ${receipt.number}\nNama: ${customer.name}\nWhatsApp: ${customer.phone}\nTotal: ${rupiah(receipt.total)}\nMetode pembayaran: ${paymentLabel}`;
+    if (orderDetails) orderDetails.textContent = `No. ${receipt.number}\nNama: ${customer.name}\nWhatsApp: ${customer.phone}\nAlamat: ${customer.address}\nTotal: ${rupiah(receipt.total)}\nMetode pembayaran: ${paymentLabel}`;
     const ids =
         items.map(
             item => item.id
@@ -1082,12 +1137,13 @@ function downloadSalesSummary() {
         ...Object.entries(productSales).sort((a, b) => b[1] - a[1]).map(([name, quantity]) => [name, quantity]),
         [],
         ["RINCIAN PESANAN"],
-        ["No. Pesanan", "Tanggal", "Nama Pembeli", "WhatsApp", "Produk", "Total", "Metode Pembayaran", "Status"],
+        ["No. Pesanan", "Tanggal", "Nama Pembeli", "WhatsApp", "Alamat", "Produk", "Total", "Metode Pembayaran", "Status"],
         ...orders.map(order => [
             order.number,
             order.date,
             order.customer?.name,
             order.customer?.phone,
+            order.customer?.address,
             (order.items || []).map(item => `${item.name} x${item.quantity}`).join(" | "),
             order.total,
             order.paymentMethod,
@@ -1185,6 +1241,60 @@ function logoutAdmin() {
     window.location.assign("akses.html");
 }
 
+function getSafeMapUrl(value) {
+    const url = String(value || "");
+    return /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=-?[\d.]+,-?[\d.]+$/.test(url) ? url : "";
+}
+
+async function useBuyerLocation() {
+    const addressInput = document.querySelector('#checkout-customer-form [name="customerAddress"]');
+    const locationUrlInput = document.querySelector('#checkout-customer-form [name="customerLocationUrl"]');
+    const locationButton = document.querySelector(".location-pin-button");
+    if (!addressInput || !locationUrlInput || !locationButton) return;
+    if (!navigator.geolocation) {
+        showAppAlert("Browser ini tidak mendukung akses lokasi. Silakan isi alamat secara manual.");
+        return;
+    }
+    locationButton.disabled = true;
+    locationButton.textContent = "Mengambil titik lokasi...";
+    navigator.geolocation.getCurrentPosition(async position => {
+        const latitude = position.coords.latitude.toFixed(6);
+        const longitude = position.coords.longitude.toFixed(6);
+        const mapUrl = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+        addressInput.value = "";
+        locationUrlInput.value = mapUrl;
+        locationButton.textContent = "Mencari alamat dari titik...";
+        try {
+            const params = new URLSearchParams({ lat: latitude, lon: longitude, format: "jsonv2", addressdetails: "1", "accept-language": "id" });
+            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`);
+            if (!response.ok) throw new Error("Geocoding request failed");
+            const result = await response.json();
+            if (!result.display_name) throw new Error("No address found");
+            const address = result.address || {};
+            const house = address.house_number ? `No. ${address.house_number}` : "";
+            const street = [address.road, house].filter(Boolean).join(" ");
+            const area = [address.neighbourhood, address.suburb, address.village, address.town, address.city_district, address.city, address.county, address.state, address.postcode, address.country].filter(Boolean);
+            const detailedAddress = [street, ...area].filter(Boolean).join(", ") || result.display_name;
+            addressInput.value = detailedAddress;
+        } catch (error) {
+            locationUrlInput.value = "";
+            showAppAlert("Alamat otomatis tidak tersedia untuk titik ini. Silakan isi detail alamat secara manual.");
+        } finally {
+            locationButton.disabled = false;
+            locationButton.textContent = "📍 Gunakan lokasi saya";
+        }
+    }, error => {
+        const message = error.code === error.PERMISSION_DENIED
+            ? "Akses lokasi ditolak. Izinkan akses lokasi atau isi alamat secara manual."
+            : "Lokasi tidak berhasil didapatkan. Coba lagi atau isi alamat secara manual.";
+        showAppAlert(message);
+        addressInput.value = "";
+        locationUrlInput.value = "";
+        locationButton.disabled = false;
+        locationButton.textContent = "📍 Gunakan lokasi saya";
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+}
+
 function renderSellerOrders() {
     const container = document.getElementById("seller-orders");
     if (!container) return;
@@ -1198,7 +1308,7 @@ function renderSellerOrders() {
     container.innerHTML = orders.map((order, index) => `
         <article class="seller-order-card">
             <div class="seller-order-heading">
-                <div><span class="seller-order-label">${escapeReceiptText(order.number)}</span><h2>${escapeReceiptText(order.customer.name)}</h2><p>${escapeReceiptText(order.date)} · ${escapeReceiptText(order.customer.phone)}</p></div>
+                <div><span class="seller-order-label">${escapeReceiptText(order.number)}</span><h2>${escapeReceiptText(order.customer.name)}</h2><p>${escapeReceiptText(order.date)} · ${escapeReceiptText(order.customer.phone)}</p><p class="seller-order-address">Alamat: ${escapeReceiptText(order.customer.address || "—")}</p>${getSafeMapUrl(order.customer.locationUrl) ? `<a class="seller-order-map-link" href="${getSafeMapUrl(order.customer.locationUrl)}" target="_blank" rel="noopener noreferrer">Buka titik pin di Google Maps</a>` : ""}</div>
                 <label class="seller-status">Status
                     <select onchange="updateOrderStatus(${index}, this.value)">
                         ${["Menunggu diproses", "Diproses", "Siap diambil/dikirim", "Selesai", "Dibatalkan"].map(status => `<option${order.status === status ? " selected" : ""}>${status}</option>`).join("")}
@@ -1239,7 +1349,7 @@ function printReceipt(orderIndex) {
     }
     const rows = receipt.items.map(item => `<div class="item"><strong>${escapeReceiptText(item.name)}</strong><span>${item.quantity} × ${rupiah(item.price)} = ${rupiah(item.price * item.quantity)}</span></div>`).join("");
     printWindow.onafterprint = () => printWindow.close();
-    printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Struk ${escapeReceiptText(receipt.number)}</title><style>@page{size:80mm auto;margin:5mm}*{box-sizing:border-box}body{width:70mm;margin:0 auto;color:#332521;font:12px/1.5 Arial,sans-serif}.center{text-align:center}.brand{font-size:20px;font-weight:bold}.muted{color:#725f58}.rule{border:0;border-top:1px dashed #8e7b74;margin:12px 0}.item{display:flex;flex-direction:column;margin:9px 0}.item span{color:#725f58}.total{display:flex;justify-content:space-between;font-size:14px;font-weight:bold}.footer{margin-top:18px;text-align:center}</style></head><body><header class="center"><div class="brand">Chocoberry</div><div class="muted">Sweet & Delicious</div></header><hr class="rule"><div>No. Struk: ${escapeReceiptText(receipt.number)}</div><div>Tanggal: ${escapeReceiptText(receipt.date)}</div><div>Nama: ${escapeReceiptText(receipt.customer.name)}</div><div>WhatsApp: ${escapeReceiptText(receipt.customer.phone)}</div><hr class="rule">${rows}<hr class="rule"><div class="total"><span>Total</span><span>${rupiah(receipt.total)}</span></div><div>Metode: ${escapeReceiptText(receipt.paymentMethod)}</div><p class="footer">Terima kasih telah berbelanja!</p><script>window.onload=function(){setTimeout(function(){window.print()},250)};<\/script></body></html>`);
+    printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Struk ${escapeReceiptText(receipt.number)}</title><style>@page{size:80mm auto;margin:5mm}*{box-sizing:border-box}body{width:70mm;margin:0 auto;color:#332521;font:12px/1.5 Arial,sans-serif}.center{text-align:center}.brand{font-size:20px;font-weight:bold}.muted{color:#725f58}.rule{border:0;border-top:1px dashed #8e7b74;margin:12px 0}.item{display:flex;flex-direction:column;margin:9px 0}.item span{color:#725f58}.total{display:flex;justify-content:space-between;font-size:14px;font-weight:bold}.footer{margin-top:18px;text-align:center}</style></head><body><header class="center"><div class="brand">Chocoberry</div><div class="muted">Sweet & Delicious</div></header><hr class="rule"><div>No. Struk: ${escapeReceiptText(receipt.number)}</div><div>Tanggal: ${escapeReceiptText(receipt.date)}</div><div>Nama: ${escapeReceiptText(receipt.customer.name)}</div><div>WhatsApp: ${escapeReceiptText(receipt.customer.phone)}</div><div>Alamat: ${escapeReceiptText(receipt.customer.address || "—")}</div><hr class="rule">${rows}<hr class="rule"><div class="total"><span>Total</span><span>${rupiah(receipt.total)}</span></div><div>Metode: ${escapeReceiptText(receipt.paymentMethod)}</div><p class="footer">Terima kasih telah berbelanja!</p><script>window.onload=function(){setTimeout(function(){window.print()},250)};<\/script></body></html>`);
     printWindow.document.close();
 }
 
@@ -1261,6 +1371,7 @@ function shareReceiptWhatsApp(orderIndex) {
         `Tanggal: ${receipt.date}`,
         `Nama: ${receipt.customer.name}`,
         `WhatsApp: ${receipt.customer.phone}`,
+        `Alamat: ${receipt.customer.address || "—"}`,
         "",
         ...itemLines,
         "",
